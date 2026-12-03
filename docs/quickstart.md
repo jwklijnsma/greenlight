@@ -2,59 +2,59 @@
 
 ## 1. Install
 
-```bash
-git clone https://github.com/jwklijnsma/greenlight && cd greenlight
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-```
+=== "pip"
 
-`ruff`, `bandit` and `yamllint` are optional; a missing linter is skipped with a warning.
-`git` must be on the PATH.
+    ```bash
+    python3 -m venv ~/.venvs/greenlight && . ~/.venvs/greenlight/bin/activate
+    pip install "greenlight[lint] @ git+https://github.com/jwklijnsma/greenlight"
+    greenlight --version
+    ```
 
-## 2. Point it at your LLM
+=== "container"
 
-In `config.yaml`, list your servers under `ollama.endpoints` and pick a coder model:
+    ```bash
+    podman run -d --name greenlight -p 127.0.0.1:8767:8767 \
+      -e GREENLIGHT_WEB_TOKEN="$(openssl rand -hex 24)" \
+      -e GITHUB_TOKEN=github_pat_… -e GREENLIGHT_GITHUB_REPOS=jwklijnsma/fixplan \
+      -e OLLAMA_HOST=http://10.0.3.206:11434 \
+      -v greenlight-data:/home/greenlight/.cache/greenlight ghcr.io/jwklijnsma/greenlight
+    podman logs greenlight     # prints the ?token= link
+    ```
 
-```yaml
-ollama:
-  backend: "ollama"
-  endpoints:
-    - host: "http://10.0.3.206:11434"
-      name: "v620"
-    - host: "http://10.0.3.177:11434"
-      name: "nvidia"
-  model: "qwen2.5-coder:32b"
-```
+`git` must be on the PATH (it is in the image). ruff, bandit and yamllint come with `[lint]`;
+a missing linter is skipped with a warning.
 
-## 3. Tell it which repos to watch
+## 2. Point it at your LLM and repos
 
-```yaml
-greenlight:
-  trigger_label: "autofix"
-  push: false
-  forges:
-    - type: github
-      repos: [jwklijnsma/fixplan, jwklijnsma/helmreview]
-    - type: gitlab
-      url: https://gitlab.example.com
-      projects: [platform/pipelines]
-```
-
-## 4. Export tokens
+Either a config file — copy [`config.example.yaml`](https://github.com/jwklijnsma/greenlight/blob/main/config.example.yaml)
+to `~/.config/greenlight/config.yaml` — or environment variables:
 
 ```bash
-export GITHUB_TOKEN=github_pat_…
-export GITLAB_TOKEN=glpat-…
+export OLLAMA_HOST=http://10.0.3.206:11434,http://10.0.3.177:11434
+export GREENLIGHT_MODEL=qwen2.5-coder:32b
+export GREENLIGHT_GITHUB_REPOS=jwklijnsma/fixplan,jwklijnsma/helmreview
+export GITHUB_TOKEN=github_pat_…          # scopes: see Tokens and permissions
 ```
 
-Scopes are on [Tokens and permissions](tokens.md).
-
-## 5. Try one PR
+Check everything with:
 
 ```bash
-python greenlight.py pr --forge github --repo jwklijnsma/fixplan --number 12            # comment only
-python greenlight.py --push pr --forge github --repo jwklijnsma/fixplan --number 12     # commit + push
+greenlight doctor
 ```
 
-`pr` ignores the label and the state file, so you can point it at any PR. When you're happy,
-label PRs `autofix` and run `python greenlight.py daemon` ([as a service](service.md)).
+## 3. Open the web UI
+
+```bash
+greenlight serve
+#   open: http://localhost:8767/?token=…
+```
+
+The UI lists every open PR of your repos. Press **Fix** on one: greenlight runs, and the run
+shows the issues it found, the verified diff and the log. Nothing is pushed — the diff is
+posted as a PR comment. See [Web UI](web-ui.md).
+
+## 4. Let it run
+
+Label PRs `autofix`; with **Polling** on, greenlight picks them up by itself every 5 minutes.
+When you trust the diffs, switch to **Push** (UI, `GREENLIGHT_PUSH=true` or `push: true`).
+Run it as a service: [Deploy](deploy.md).

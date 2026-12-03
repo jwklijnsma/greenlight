@@ -15,16 +15,17 @@ nav = [
   { "Home" = "index.md" },
   { "Getting started" = [
     { "Setup and first run" = "quickstart.md" },
+    { "Web UI" = "web-ui.md" },
     { "How it works" = "how-it-works.md" },
   ] },
   { "Configuration" = [
-    { "config.yaml" = "configuration.md" },
+    { "Config and environment" = "configuration.md" },
     { "CLI reference" = "cli.md" },
     { "Tokens and permissions" = "tokens.md" },
     { "LLM backends" = "backends.md" },
   ] },
   { "Running" = [
-    { "As a service" = "service.md" },
+    { "Deploy (Quadlet, systemd, Docker)" = "deploy.md" },
     { "Troubleshooting" = "troubleshooting.md" },
   ] },
   { "Reference" = [

@@ -22,13 +22,36 @@ flowchart LR
 ## Quick start
 
 ```bash
-pip install -r requirements.txt
-# edit config.yaml: ollama.endpoints + greenlight.forges
-export GITHUB_TOKEN=github_pat_… GITLAB_TOKEN=glpat-…
-python greenlight.py pr --forge github --repo owner/name --number 12            # comment only
-python greenlight.py --push pr --forge github --repo owner/name --number 12     # commit + push
-python greenlight.py daemon                                                     # poll labelled PRs
+pip install "greenlight[lint] @ git+https://github.com/jwklijnsma/greenlight"
+export OLLAMA_HOST=http://10.0.3.206:11434 GREENLIGHT_MODEL=qwen2.5-coder:32b
+export GREENLIGHT_GITHUB_REPOS=owner/name GITHUB_TOKEN=github_pat_…
+greenlight doctor          # checks LLM endpoints, model and repos
+greenlight serve           # web UI on http://localhost:8767/?token=…
 ```
+
+Or without the UI: `greenlight once`, `greenlight daemon`,
+`greenlight pr --forge github --repo owner/name --number 12`.
+
+![greenlight web UI](docs/assets/web-ui.png)
+
+## Web UI
+
+Open PRs of all your repos with one-click **Fix** / **Fix + push**, the polling and push
+switches, every LLM endpoint's health, and a run history with per-file issues
+(review / CI / lint), the verified diff, the exact PR comment and the log. Token login like
+fixplan, ansreview and helmreview.
+
+## Deploy
+
+Ready-made in [`deploy/systemd/`](deploy/systemd/):
+
+| | |
+|---|---|
+| Podman Quadlet (rootless, auto-update) | `greenlight.container` + `greenlight.env.example` |
+| systemd service from a venv (hardened) | `greenlight.service` + `greenlight.env.example` |
+| Docker | `ghcr.io/jwklijnsma/greenlight` |
+
+Details: [Deploy](https://jwklijnsma.github.io/greenlight/deploy/).
 
 ## Safety rails
 

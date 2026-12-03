@@ -11,9 +11,7 @@ name: auto-release
 # out with the next one). Minor/major by hand: Actions -> release -> Run workflow.
 
 on:
-  # pull_request_target, so PRs from forks also get a token that can start the
-  # release. Safe here: it checks out main, never the PR's code.
-  pull_request_target:
+  pull_request:
     types: [closed]
     branches: [main]
   schedule:
@@ -26,7 +24,7 @@ permissions:
 jobs:
   release:
     if: >-
-      github.event_name != 'pull_request_target'
+      github.event_name != 'pull_request'
       || (github.event.pull_request.merged
           && !endsWith(github.event.pull_request.user.login, '[bot]')
           && !startsWith(github.event.pull_request.head.ref, 'renovate/')
@@ -49,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
-          new=$(git rev-list --count "${last:+$last..}HEAD")
+          new=$(git log --format=%s ${last:+"$last..HEAD"} | grep -vc '^release: ' || true)
           echo "Last release: ${last:-none}; commits since: $new" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$new" -eq 0 ]; then
             echo "Nothing to release." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
