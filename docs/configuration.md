@@ -9,7 +9,7 @@ environment variables, which win. Where the file is looked for, first hit wins:
 
 | Variable | Overrides |
 |---|---|
-| `OLLAMA_HOST` | `ollama.endpoints` — one or more, comma separated |
+| `OLLAMA_HOST` | `ollama.endpoints` — one or more, comma separated. Ending in `/v1` (e.g. `http://litellm:4000/v1`) means an OpenAI-compatible gateway: backend `openai`, like fixplan/ansreview/helmreview |
 | `GREENLIGHT_MODEL` / `GREENLIGHT_BACKEND` | `ollama.model` / `ollama.backend` |
 | `GREENLIGHT_API_KEY` | `ollama.api_key` (OpenAI-compatible gateway) |
 | `GREENLIGHT_PUSH` | `greenlight.push` (`true`/`false`) |

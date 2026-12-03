@@ -415,7 +415,10 @@ class Engine:
             item = {"name": e.get("name", ""), "host": host, "ok": False, "error": "",
                     "model_available": None}
             try:
-                r = requests.get(url, timeout=3)
+                headers = {}
+                if backend != "ollama" and self.client.cfg.api_key:
+                    headers["Authorization"] = f"Bearer {self.client.cfg.api_key}"
+                r = requests.get(url, timeout=3, headers=headers)
                 r.raise_for_status()
                 data = r.json()
                 names = [m.get("name") or m.get("model") for m in data.get("models", [])] \

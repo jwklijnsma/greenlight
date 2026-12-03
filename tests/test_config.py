@@ -42,3 +42,12 @@ def test_load_config_from_env_path(tmp_path, monkeypatch):
     assert cfg["_path"] == str(p)
     assert greenlight_settings(cfg)["trigger_label"] == "fixme"
     assert cfg["ollama"]["endpoints"][0]["host"] == "http://127.0.0.1:11434"
+
+
+def test_v1_url_means_openai_gateway():
+    cfg = apply_env({}, {"OLLAMA_HOST": "http://litellm:4000/v1"})
+    assert cfg["ollama"]["backend"] == "openai"
+    assert cfg["ollama"]["endpoints"] == [{"host": "http://litellm:4000", "name": "env0"}]
+    # an explicit backend still wins
+    cfg = apply_env({}, {"OLLAMA_HOST": "http://x:4000/v1", "GREENLIGHT_BACKEND": "vllm"})
+    assert cfg["ollama"]["backend"] == "vllm"
