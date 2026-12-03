@@ -1,0 +1,25 @@
+name: tests
+
+# Offline: the LLM HTTP layer is faked; ruff, bandit and yamllint run for real.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","projects"]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+      - run: pip install requests PyYAML Jinja2 ruff bandit yamllint pytest pytest-cov
+      - run: >-
+          python -m pytest -q
+          --cov=ollama_client --cov=greenlight --cov=pipeline --cov-report=term-missing
