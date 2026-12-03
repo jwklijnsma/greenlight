@@ -1,0 +1,2 @@
+[console_scripts]
+greenlight = greenlight.cli:main

@@ -1,4 +1,27 @@
-# config.yaml
+# Configuration
+
+greenlight reads an optional `config.yaml` (start from `config.example.yaml`) and then
+environment variables, which win. Where the file is looked for, first hit wins:
+`--config`, `$GREENLIGHT_CONFIG`, `./config.yaml`, `~/.config/greenlight/config.yaml`,
+`/etc/greenlight/config.yaml`. No file at all is fine.
+
+## Environment variables
+
+| Variable | Overrides |
+|---|---|
+| `OLLAMA_HOST` | `ollama.endpoints` — one or more, comma separated. Ending in `/v1` (e.g. `http://litellm:4000/v1`) means an OpenAI-compatible gateway: backend `openai`, like fixplan/ansreview/helmreview |
+| `GREENLIGHT_MODEL` / `GREENLIGHT_BACKEND` | `ollama.model` / `ollama.backend` |
+| `GREENLIGHT_API_KEY` | `ollama.api_key` (OpenAI-compatible gateway) |
+| `GREENLIGHT_PUSH` | `greenlight.push` (`true`/`false`) |
+| `GREENLIGHT_TRIGGER_LABEL` | `greenlight.trigger_label` (empty = every PR) |
+| `GREENLIGHT_INTERVAL` | `greenlight.interval_seconds` |
+| `GREENLIGHT_GITHUB_REPOS` (+ `GREENLIGHT_GITHUB_API_URL`) | the `github` forge's repos |
+| `GREENLIGHT_GITLAB_URL` + `GREENLIGHT_GITLAB_PROJECTS` | the `gitlab` forge |
+| `GITHUB_TOKEN` / `GITLAB_TOKEN` | forge tokens (names can be changed with `token_env`) |
+| `GREENLIGHT_WEB_TOKEN` | web UI access token |
+| `GREENLIGHT_CONFIG` / `GREENLIGHT_DATA` | config file / data dir (`~/.cache/greenlight`) |
+
+## config.yaml
 
 `config.yaml` has two sections: `ollama:` (which LLM to use) and `greenlight:` (which repos, and
 what to do with them).
@@ -15,8 +38,8 @@ what to do with them).
 | `skip_forks` | `false` | Ignore fork PRs completely instead of commenting a diff. |
 | `interval_seconds` | `300` | Daemon poll interval. |
 | `ci_log_tail_lines` | `200` | Lines read from the end of each failed job log. |
-| `work_dir` | `./_greenlight` | Scratch dir for clones (removed after each PR). |
-| `state_file` | `./greenlight_state.json` | Last handled head SHA per PR. |
+| `work_dir` | `<data>/work` | Scratch dir for clones (removed after each PR). |
+| `state_file` | `<data>/state.json` | Last handled head SHA per PR. |
 | `git_author_name` / `git_author_email` | `greenlight` / `greenlight@localhost` | Author of greenlight commits. |
 | `forges` | — | List of forges, see below. |
 
@@ -50,4 +73,4 @@ A forge whose token variable is empty is skipped with a warning.
 | `circuit_breaker_cooldown_seconds` | `120` | How long it's skipped. |
 | `num_gpu` / `num_thread` | unset | Ollama only: force the CPU/GPU split. |
 
-API key for a gateway: the `GREENLIGHT_API_KEY` env var (or `api_key:`).
+

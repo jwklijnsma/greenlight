@@ -22,7 +22,7 @@ flowchart LR
 
 -   :material-rocket-launch: **[Setup and first run](quickstart.md)**
 
-    Install, export a token, label a PR `autofix`, run `greenlight.py pr`.
+    Install, point it at Ollama and your repos, open the UI.
 
 -   :material-sitemap: **[How it works](how-it-works.md)**
 
@@ -32,11 +32,17 @@ flowchart LR
 
     Exact GitHub and GitLab scopes greenlight needs.
 
--   :material-server: **[As a service](service.md)**
+-   :material-monitor-dashboard: **[Web UI](web-ui.md)**
 
-    systemd unit for `greenlight.py daemon` on your homelab.
+    Open PRs, one-click fix, run history with diffs and logs.
+
+-   :material-server: **[Deploy](deploy.md)**
+
+    Podman Quadlet, a plain systemd service, or Docker.
 
 </div>
+
+![greenlight web UI](assets/web-ui.png)
 
 ## Safety rails
 

@@ -1,0 +1,50 @@
+# greenlight as a plain systemd service (no container), from a Python venv.
+#
+#   sudo useradd --system --create-home --home-dir /var/lib/greenlight --shell /usr/sbin/nologin greenlight
+#   sudo python3 -m venv /opt/greenlight
+#   sudo /opt/greenlight/bin/pip install "greenlight[lint] @ git+https://github.com/jwklijnsma/greenlight"
+#   sudo install -d -m 750 -o root -g greenlight /etc/greenlight
+#   sudo install -m 640 -o root -g greenlight greenlight.env.example /etc/greenlight/greenlight.env   # edit: tokens!
+#   sudo install -m 644 greenlight.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now greenlight
+#
+# Open http://localhost:8767/?token=<GREENLIGHT_WEB_TOKEN>.  Logs: journalctl -u greenlight -f
+# Optional full config: /etc/greenlight/config.yaml (picked up automatically).
+# Without the UI: change ExecStart to `... greenlight daemon`.
+
+[Unit]
+Description=greenlight: turn red pull requests green with your own LLM
+Documentation=https://jwklijnsma.github.io/greenlight/
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=greenlight
+Group=greenlight
+EnvironmentFile=/etc/greenlight/greenlight.env
+Environment=GREENLIGHT_DATA=/var/lib/greenlight
+Environment=GIT_TERMINAL_PROMPT=0
+WorkingDirectory=/var/lib/greenlight
+ExecStart=/opt/greenlight/bin/greenlight serve --bind 127.0.0.1 --port 8767
+Restart=on-failure
+RestartSec=10
+KillSignal=SIGINT
+TimeoutStopSec=30
+
+# hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/greenlight
+StateDirectory=greenlight
+
+[Install]
+WantedBy=multi-user.target

@@ -46,6 +46,15 @@ jobs:
           reviewdog -name=ruff -f=rdjson \
             -reporter="$RD_REPORTER" -filter-mode="$RD_FILTER" -level=warning < /tmp/ruff.json
 
+      - name: hadolint
+        run: |
+          curl -sSfL -o /tmp/hadolint https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-Linux-x86_64
+          chmod +x /tmp/hadolint
+          git ls-files | grep -iE '(^|/)(Dockerfile|Containerfile)[^/]*$|\.dockerfile$' \
+            | xargs -r /tmp/hadolint -f checkstyle --no-fail > /tmp/hadolint.xml || true
+          reviewdog -name=hadolint -f=checkstyle \
+            -reporter="$RD_REPORTER" -filter-mode="$RD_FILTER" -level=warning < /tmp/hadolint.xml
+
       - name: yamllint
         run: |
           pipx install yamllint
