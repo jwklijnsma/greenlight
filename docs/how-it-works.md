@@ -22,7 +22,7 @@ For each open PR/MR that has the trigger label and a head commit greenlight hasn
     - otherwise → the verified diff goes in the comment.
 7. **Comment:** one summary comment (marked `<!-- greenlight -->`) is created or updated in place:
    what was fixed, what needs a human, and review comments on files greenlight can't verify.
-8. **Remember** the head SHA in `greenlight_state.json`.
+8. **Remember** the head SHA in `<data>/state.json`.
 
 ## Why only Python and YAML
 

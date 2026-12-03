@@ -19,7 +19,5 @@ jobs:
         with:
           python-version: "3.15"
           cache: pip
-      - run: pip install requests PyYAML Jinja2 ruff bandit yamllint pytest pytest-cov
-      - run: >-
-          python -m pytest -q
-          --cov=ollama_client --cov=greenlight --cov=pipeline --cov-report=term-missing
+      - run: pip install -e ".[dev,lint]"
+      - run: python -m pytest -q --cov=greenlight --cov-report=term-missing
