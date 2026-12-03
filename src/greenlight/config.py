@@ -6,7 +6,8 @@ Where the file is looked for, first hit wins:
 
 No file at all is fine when the environment says enough (handy for containers):
 
-  OLLAMA_HOST                 one or more LLM endpoints, comma separated
+  OLLAMA_HOST                 one or more LLM endpoints, comma separated; ending in /v1
+                              = an OpenAI-compatible gateway such as LiteLLM
   GREENLIGHT_MODEL            model name
   GREENLIGHT_BACKEND          ollama | vllm | llamacpp | openai
   GREENLIGHT_PUSH             true / false
@@ -89,9 +90,13 @@ def apply_env(cfg: dict, env) -> dict:
     for k, v in DEFAULT_OLLAMA.items():
         oc.setdefault(k, copy.deepcopy(v))
     if env.get("OLLAMA_HOST"):
-        hosts = _csv(env["OLLAMA_HOST"])
-        oc["endpoints"] = [{"host": h if "://" in h else f"http://{h}", "name": f"env{i}"}
-                           for i, h in enumerate(hosts)]
+        hosts = [h if "://" in h else f"http://{h}" for h in _csv(env["OLLAMA_HOST"])]
+        # Same convention as fixplan/ansreview/helmreview: a URL ending in /v1 is an
+        # OpenAI-compatible gateway (LiteLLM). The client adds /v1/... itself.
+        if hosts and all(h.rstrip("/").endswith("/v1") for h in hosts):
+            hosts = [h.rstrip("/")[:-3] for h in hosts]
+            oc["backend"] = "openai"
+        oc["endpoints"] = [{"host": h, "name": f"env{i}"} for i, h in enumerate(hosts)]
     if env.get("GREENLIGHT_MODEL"):
         oc["model"] = env["GREENLIGHT_MODEL"]
     if env.get("GREENLIGHT_BACKEND"):
