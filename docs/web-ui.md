@@ -6,7 +6,7 @@
 
 | Area | What it does |
 |---|---|
-| **Top bar** | Model and every LLM endpoint (green: up and model pulled, amber: up but model missing, red: down). **Polling / Paused** switches automatic scans; **Comment only / Push** switches what a run does (until restart — config is the default); **Scan now** checks all repos right away. |
+| **Top bar** | Model picker (every model your Ollama endpoints or LiteLLM gateway offer; the choice applies to the next runs and survives a restart, "(config)" marks the configured default, "↻ reload list" re-reads the endpoints) and every LLM endpoint (green: up and model pulled, amber: up but model missing, red: down). **Polling / Paused** switches automatic scans; **Comment only / Push** switches what a run does (until restart — config is the default); **Scan now** checks all repos right away. |
 | **Open pull requests** | Every open PR/MR of the configured repos with its labels, branch and last run. Shows why a PR would be skipped (no label, fork). **Fix** runs it now and comments the diff; **Fix + push** runs it and pushes (never offered on forks). The form at the bottom fixes any PR by number. |
 | **Runs** | History of every run (newest 200 are kept), with status, trigger (`poll`, `manual`, `cli`) and result. Click one for details. |
 | **Run details** | **Files**: per file the issues by source (`review`, `ci`, `static`), whether it was fixed or why not, and the verified diff. **Comment**: the exact text posted on the PR. **Log**: what happened, including LLM calls and the Verifier verdict. **Run again** / **Delete**. |
@@ -40,7 +40,8 @@ Locked down by default, like fixplan, ansreview and helmreview:
 | POST | `/api/runs` | `{"forge":"github","repo":"o/r","number":12,"push":false}` |
 | DELETE | `/api/runs/<id>` | delete a finished run |
 | POST | `/api/scan` | scan all repos now |
-| POST | `/api/settings` | `{"polling":true}` / `{"push":true}` (`null` = back to config) |
+| GET | `/api/models[?refresh=1]` | current model, config default, every model on the endpoints |
+| POST | `/api/settings` | `{"polling":true}` / `{"push":true}` / `{"model":"qwen3-coder:30b"}` (`null` = back to config) |
 
 ```bash
 curl -H "Authorization: Bearer $GREENLIGHT_WEB_TOKEN" -H "Content-Type: application/json" \
