@@ -153,3 +153,45 @@ def test_runs_survive_restart(server, tmp_path):
     wait_done(base, run["id"])
     eng2 = Engine(eng.cfg, eng.data_dir, forges=[(forge, ["o/r"])], polling=False)
     assert run["id"] in eng2.runs and eng2.runs[run["id"]].status == "suggested"
+
+
+class _Tags:
+    status_code = 200
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return {"models": [{"name": "m"}, {"name": "qwen3-coder:30b"}, {"name": "llama3.1:8b"}]}
+
+
+def test_model_picker(server):
+    base, eng, forge, _ = server
+    with patch("greenlight.service.requests.get", return_value=_Tags()):
+        code, d, _ = call(base, "/api/models?refresh=1")
+        assert code == 200 and d["model"] == "m" and d["default"] == "m"
+        assert d["models"] == ["llama3.1:8b", "m", "qwen3-coder:30b"]
+
+        _, st, _ = call(base, "/api/settings", "POST", {"model": "qwen3-coder:30b"})
+        assert st["model"] == "qwen3-coder:30b" and st["model_source"] == "ui"
+        assert eng.client.cfg.model == "qwen3-coder:30b"
+
+        # unknown model and junk are refused, the choice stays
+        assert call(base, "/api/settings", "POST", {"model": "nope:1b"})[0] == 400
+        assert call(base, "/api/settings", "POST", {"model": 5})[0] == 400
+        assert call(base, "/api/settings", "POST", {"model": "a b"})[0] == 400
+        assert eng.model == "qwen3-coder:30b"
+
+        # a run records the model it used
+        _, run, _ = call(base, "/api/runs", "POST", {"forge": "github", "repo": "o/r", "number": 7})
+        assert wait_done(base, run["id"])["model"] == "qwen3-coder:30b"
+
+        # survives a restart
+        cfg2 = {"ollama": dict(eng.cfg["ollama"], model="m"), "greenlight": eng.cfg["greenlight"]}
+        eng2 = Engine(cfg2, eng.data_dir, forges=[(forge, ["o/r"])], polling=False)
+        assert eng2.model == "qwen3-coder:30b" and eng2.client.cfg.model == "qwen3-coder:30b"
+
+        # null goes back to the config model and forgets the choice
+        _, st, _ = call(base, "/api/settings", "POST", {"model": None})
+        assert st["model"] == "m" and st["model_source"] == "config"
+        assert not (eng.data_dir / "settings.json").exists()
