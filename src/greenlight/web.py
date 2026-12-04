@@ -211,6 +211,10 @@ def make_handler(eng: Engine, token: str | None):
                     except ValueError as e:
                         raise ApiError(409, str(e)) from e
                     return self._json(200, {"ok": True})
+            if parts == ["models"] and method == "GET":
+                refresh = (qs.get("refresh") or ["0"])[0] == "1"
+                return self._json(200, {"model": eng.model, "default": eng.model_default,
+                                        "models": eng.available_models(refresh=refresh)})
             if parts == ["scan"] and method == "POST":
                 eng.scan_now()
                 return self._json(202, {"ok": True})
@@ -221,6 +225,14 @@ def make_handler(eng: Engine, token: str | None):
                 if "push" in body:
                     v = body["push"]
                     eng.push_override = None if v is None else bool(v)
+                if "model" in body:
+                    v = body["model"]
+                    if v is not None and not isinstance(v, str):
+                        raise ApiError(400, "model must be a string or null")
+                    try:
+                        eng.set_model(v)
+                    except ValueError as e:
+                        raise ApiError(400, str(e)) from e
                 return self._json(200, eng.status())
             raise ApiError(404, "not found")
 

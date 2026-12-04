@@ -1,7 +1,7 @@
 // greenlight web UI. Plain DOM, no build step. All server text goes in via textContent.
 
 const $root = document.getElementById("root");
-const state = { status: null, prs: null, runs: [], sel: null, run: null, tab: "files", busy: false };
+const state = { status: null, prs: null, runs: [], models: [], sel: null, run: null, tab: "files", busy: false };
 let timer = null;
 
 // ---------------------------------------------------------------- helpers
@@ -61,6 +61,7 @@ async function loadAll(refreshPrs = false) {
     const [st, runs] = await Promise.all([api("/api/status"), api("/api/runs")]);
     state.status = st;
     state.runs = runs.runs;
+    if (!state.models.length) state.models = (await api("/api/models").catch(() => ({ models: [] }))).models;
     if (state.prs === null || refreshPrs) {
       state.prs = (await api(`/api/prs${refreshPrs ? "?refresh=1" : ""}`)).repos;
     }
@@ -113,6 +114,23 @@ function renderLogin(msg) {
   input.focus();
 }
 
+function modelPicker(s) {
+  const names = state.models.includes(s.model) ? state.models : [s.model, ...state.models];
+  const sel = h("select", {
+    class: "mono model", title: s.model_source === "ui" ? `chosen here (config: ${s.model_default})` : "from config",
+    onchange: () => { sel.blur(); act(async () => {
+      if (sel.value === "__refresh") {
+        state.models = (await api("/api/models?refresh=1")).models;
+        return;
+      }
+      await api("/api/settings", { method: "POST", body: { model: sel.value === s.model_default ? null : sel.value } });
+    }, sel.value === "__refresh" ? "model list reloaded" : `model: ${sel.value}`); },
+  },
+  names.map((m) => h("option", { value: m, selected: m === s.model }, m === s.model_default ? `${m} (config)` : m)),
+  h("option", { value: "__refresh" }, "↻ reload list"));
+  return sel;
+}
+
 function topbar() {
   const s = state.status;
   const eps = s.endpoints.map((e) => h("span", {
@@ -128,7 +146,7 @@ function topbar() {
     h("button", { class: s.polling ? "" : "on", onclick: () => act(() => api("/api/settings", { method: "POST", body: { polling: false } })) }, "Paused"));
   return h("header", { class: "top" },
     h("div", { class: "brand" }, h("img", { src: "/favicon.svg", alt: "" }), "greenlight", h("small", {}, `v${s.version}`)),
-    h("span", { class: "pill mono" }, s.model), ...eps,
+    modelPicker(s), ...eps,
     h("span", { class: "spacer" }),
     s.polling ? h("span", { class: "muted", title: s.last_poll ? `last scan ${ago(s.last_poll)}` : "" },
       `next scan ${until(s.next_poll)}`) : null,
@@ -188,7 +206,7 @@ function runsPanel() {
   },
   h("td", {}, chip(r.status), r.position ? h("span", { class: "muted" }, ` #${r.position}`) : null),
   h("td", {}, h("div", {}, `${r.repo}#${r.number}`), h("div", { class: "muted" }, r.title)),
-  h("td", { class: "muted" }, r.trigger, r.push ? " · push" : ""),
+  h("td", { class: "muted" }, r.trigger, r.push ? " · push" : "", r.model ? h("div", { class: "mono" }, r.model) : null),
   h("td", {}, r.issues ? `${r.fixed} fixed / ${r.issues} issues` : ""),
   h("td", { class: "muted", title: new Date(r.created * 1000).toLocaleString() }, ago(r.created), r.seconds ? ` · ${r.seconds}s` : "")));
   return h("section", { class: "card" },
