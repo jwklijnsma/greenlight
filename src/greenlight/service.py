@@ -34,6 +34,7 @@ KEEP_RUNS = 200
 MAX_LOG = 500
 PR_CACHE_SECONDS = 60
 FINAL = ("pushed", "suggested", "nothing-to-fix", "skipped", "error", "cancelled")
+MODEL_NAME_MAX = 200
 
 
 # --------------------------------------------------------------------------- #
@@ -113,6 +114,7 @@ class Run:
     head_sha: str = ""
     trigger: str = "manual"            # manual | poll | cli
     push: bool = False
+    model: str = ""                    # the LLM model this run used
     status: str = "queued"             # queued, running, + FINAL
     detail: str = ""
     created: float = field(default_factory=time.time)
@@ -178,7 +180,11 @@ class Engine:
         self.stop = threading.Event()
         self.wake = threading.Event()
         self._pr_cache: tuple[float, list] | None = None
+        self._models: list[str] = []
+        self.model_default = self.cfg["ollama"]["model"]
+        self.settings_file = self.data_dir / "settings.json"
         self._load()
+        self._load_settings()
 
     # -- lifecycle -------------------------------------------------------------
     def start(self) -> Engine:
@@ -202,6 +208,54 @@ class Engine:
             if f.kind == kind:
                 return f
         raise LookupError(f"no {kind} forge configured (or its token is missing)")
+
+    # -- model ---------------------------------------------------------------
+    @property
+    def model(self) -> str:
+        return self.cfg["ollama"]["model"]
+
+    def available_models(self, refresh: bool = False) -> list[str]:
+        """Every model the LLM endpoints offer (Ollama: /api/tags, gateway: /v1/models)."""
+        self.llm_status(max_age=0 if refresh else 15.0)
+        return list(self._models)
+
+    def set_model(self, name: str | None):
+        """Switch the model for the next runs. None goes back to the config's model.
+
+        The choice is kept in <data dir>/settings.json, so it survives a restart.
+        """
+        if name is None or str(name).strip() == "":
+            name = self.model_default
+        name = str(name).strip()
+        if len(name) > MODEL_NAME_MAX or any(c.isspace() for c in name):
+            raise ValueError("not a model name")
+        known = self.available_models(refresh=True)
+        if known and name not in known and f"{name}:latest" not in known and name != self.model_default:
+            raise ValueError(f"model {name!r} is not on any LLM endpoint")
+        self.cfg["ollama"]["model"] = name
+        self.client.cfg.model = name
+        self._llm_cache = None
+        self._save_settings()
+        logger.info("model set to %s", name)
+
+    def _load_settings(self):
+        try:
+            data = json.loads(self.settings_file.read_text())
+        except (OSError, ValueError):
+            return
+        m = data.get("model") if isinstance(data, dict) else None
+        if isinstance(m, str) and m.strip() and len(m) <= MODEL_NAME_MAX:
+            self.cfg["ollama"]["model"] = m.strip()
+            self.client.cfg.model = m.strip()
+
+    def _save_settings(self):
+        data = {} if self.model == self.model_default else {"model": self.model}
+        if not data:
+            self.settings_file.unlink(missing_ok=True)
+            return
+        tmp = self.settings_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2))
+        tmp.replace(self.settings_file)
 
     # -- persistence -----------------------------------------------------------
     def _load(self):
@@ -326,9 +380,10 @@ class Engine:
         old_level = root.level
         if root.getEffectiveLevel() > logging.INFO:
             root.setLevel(logging.INFO)     # the run log wants INFO even if nothing set logging up
-        run.status, run.started = "running", time.time()
+        run.status, run.started, run.model = "running", time.time(), self.model
         self._save(run)
-        logger.info("%s: '%s' @ %s (push=%s)", run.key, run.title, run.head_sha[:8], run.push)
+        logger.info("%s: '%s' @ %s (push=%s, model=%s)", run.key, run.title, run.head_sha[:8],
+                    run.push, run.model)
         try:
             forge = self.forge(run.forge)
             pr = forge.get_pr(run.repo, run.number)
@@ -399,7 +454,7 @@ class Engine:
 
     def llm_status(self, max_age: float = 15.0) -> list[dict]:
         cached = getattr(self, "_llm_cache", None)
-        if cached and time.time() - cached[0] < max_age:
+        if cached and max_age > 0 and time.time() - cached[0] < max_age:
             return cached[1]
         out = self._llm_status()
         self._llm_cache = (time.time(), out)
@@ -408,7 +463,7 @@ class Engine:
     def _llm_status(self) -> list[dict]:
         oc = self.cfg["ollama"]
         backend = oc.get("backend", "ollama")
-        out = []
+        out, models = [], []
         for e in oc["endpoints"]:
             host = e["host"].rstrip("/")
             url = f"{host}/api/tags" if backend == "ollama" else f"{host}/v1/models"
@@ -423,12 +478,14 @@ class Engine:
                 data = r.json()
                 names = [m.get("name") or m.get("model") for m in data.get("models", [])] \
                     if backend == "ollama" else [m.get("id") for m in data.get("data", [])]
+                models.extend(n for n in names if n and n not in models)
                 want = oc["model"]
                 item["ok"] = True
                 item["model_available"] = want in names or f"{want}:latest" in names
             except Exception as e2:  # noqa: BLE001
                 item["error"] = f"{e2.__class__.__name__}"
             out.append(item)
+        self._models = sorted(models, key=str.lower)
         return out
 
     def status(self) -> dict:
@@ -438,7 +495,8 @@ class Engine:
         return {
             "version": __version__,
             "config": self.cfg.get("_path", ""),
-            "model": self.cfg["ollama"]["model"],
+            "model": self.model, "model_default": self.model_default,
+            "model_source": "config" if self.model == self.model_default else "ui",
             "backend": self.cfg["ollama"].get("backend", "ollama"),
             "endpoints": self.llm_status(),
             "push": self.push, "push_default": self.push_default,
