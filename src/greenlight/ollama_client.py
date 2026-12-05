@@ -254,6 +254,16 @@ class OllamaClient:
             ep.host: {"failures": 0, "unhealthy_until": 0.0} for ep in cfg.endpoints
         }
 
+    def set_endpoints(self, endpoints: list[OllamaEndpoint]) -> None:
+        """Switch to other endpoints (e.g. another named server); new requests use them."""
+        if not endpoints:
+            raise ValueError("at least one endpoint is needed")
+        with self._cycle_lock:
+            self.cfg.endpoints = list(endpoints)
+            self._endpoint_cycle = itertools.cycle(self.cfg.endpoints)
+            for ep in self.cfg.endpoints:
+                self._health.setdefault(ep.host, {"failures": 0, "unhealthy_until": 0.0})
+
     def _is_healthy(self, endpoint: OllamaEndpoint, now: float) -> bool:
         return self._health[endpoint.host]["unhealthy_until"] <= now
 

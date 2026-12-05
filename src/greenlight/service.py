@@ -26,6 +26,8 @@ from .code_reviewer import CodeReviewer
 from .config import greenlight_settings
 from .forge import Forge, GitHubForge, GitLabForge, PullRequest, scrub
 from .llm import build_client
+from .ollama_client import OllamaEndpoint
+from .servers import status as servers_status
 from .pr_fixer import PRFixOptions, PRResult, fix_pr, render_comment
 
 logger = logging.getLogger("greenlight")
@@ -115,6 +117,7 @@ class Run:
     trigger: str = "manual"            # manual | poll | cli
     push: bool = False
     model: str = ""                    # the LLM model this run used
+    server: str = ""                   # the named Ollama server it ran on ("" = endpoints)
     status: str = "queued"             # queued, running, + FINAL
     detail: str = ""
     created: float = field(default_factory=time.time)
@@ -182,6 +185,8 @@ class Engine:
         self._pr_cache: tuple[float, list] | None = None
         self._models: list[str] = []
         self.model_default = self.cfg["ollama"]["model"]
+        self.server_default = self.cfg["ollama"].get("server", "")
+        self.server = self.server_default
         self.settings_file = self.data_dir / "settings.json"
         self._load()
         self._load_settings()
@@ -238,18 +243,47 @@ class Engine:
         self._save_settings()
         logger.info("model set to %s", name)
 
+    # -- server (named Ollama server, e.g. amd / nvidia) -------------------------
+    @property
+    def servers(self) -> dict[str, str]:
+        return self.cfg["ollama"].get("servers") or {}
+
+    def set_server(self, name: str | None, save: bool = True):
+        """Run the next PRs on another named Ollama server. None goes back to the config's."""
+        name = (str(name).strip() if name is not None else "") or self.server_default
+        if name not in self.servers:
+            raise ValueError(f"unknown server {name!r}" if name else "no servers configured")
+        endpoints = [{"host": self.servers[name], "name": name}]
+        self.cfg["ollama"]["endpoints"] = endpoints
+        if hasattr(self.client, "set_endpoints"):
+            self.client.set_endpoints([OllamaEndpoint(host=e["host"], name=e["name"])
+                                       for e in endpoints])
+        self.server = name
+        self._llm_cache = None
+        self._models = []
+        if save:
+            self._save_settings()
+        logger.info("server set to %s (%s)", name, self.servers[name])
+
     def _load_settings(self):
         try:
             data = json.loads(self.settings_file.read_text())
         except (OSError, ValueError):
             return
-        m = data.get("model") if isinstance(data, dict) else None
+        if not isinstance(data, dict):
+            return
+        srv = data.get("server")
+        if isinstance(srv, str) and srv in self.servers:
+            self.set_server(srv, save=False)
+        m = data.get("model")
         if isinstance(m, str) and m.strip() and len(m) <= MODEL_NAME_MAX:
             self.cfg["ollama"]["model"] = m.strip()
             self.client.cfg.model = m.strip()
 
     def _save_settings(self):
         data = {} if self.model == self.model_default else {"model": self.model}
+        if self.server and self.server != self.server_default:
+            data["server"] = self.server
         if not data:
             self.settings_file.unlink(missing_ok=True)
             return
@@ -381,6 +415,7 @@ class Engine:
         if root.getEffectiveLevel() > logging.INFO:
             root.setLevel(logging.INFO)     # the run log wants INFO even if nothing set logging up
         run.status, run.started, run.model = "running", time.time(), self.model
+        run.server = self.server
         self._save(run)
         logger.info("%s: '%s' @ %s (push=%s, model=%s)", run.key, run.title, run.head_sha[:8],
                     run.push, run.model)
@@ -499,6 +534,10 @@ class Engine:
             "model_source": "config" if self.model == self.model_default else "ui",
             "backend": self.cfg["ollama"].get("backend", "ollama"),
             "endpoints": self.llm_status(),
+            "server": self.server, "server_default": self.server_default,
+            "server_source": "ui" if self.server != self.server_default else "config",
+            "servers": servers_status(self.servers, self.server,
+                                      getattr(getattr(self.client, "cfg", None), "api_key", "")),
             "push": self.push, "push_default": self.push_default,
             "push_source": "config" if self.push_override is None else "ui",
             "polling": self.polling, "interval": self.interval,
