@@ -10,6 +10,8 @@ environment variables, which win. Where the file is looked for, first hit wins:
 | Variable | Overrides |
 |---|---|
 | `OLLAMA_HOST` | `ollama.endpoints` — one or more, comma separated. Ending in `/v1` (e.g. `http://litellm:4000/v1`) means an OpenAI-compatible gateway: backend `openai`, like fixplan/ansreview/helmreview |
+| `OLLAMA_SERVERS` / `GREENLIGHT_OLLAMA_SERVERS` | `ollama.servers` — named servers to choose from, `amd=http://10.0.3.206:11434,nvidia=http://10.0.3.177:11434` |
+| `OLLAMA_SERVER` / `GREENLIGHT_OLLAMA_SERVER` | `ollama.server` — which of them runs by default |
 | `GREENLIGHT_MODEL` / `GREENLIGHT_BACKEND` | `ollama.model` / `ollama.backend` |
 | `GREENLIGHT_API_KEY` | `ollama.api_key` (OpenAI-compatible gateway) |
 | `GREENLIGHT_PUSH` | `greenlight.push` (`true`/`false`) |
@@ -65,6 +67,8 @@ A forge whose token variable is empty is skipped with a warning.
 |---|---|---|
 | `backend` | `ollama` | `ollama`, `vllm`, `llamacpp` or `openai` (OpenAI-compatible gateway such as LiteLLM). |
 | `endpoints` | — | List of `{host, name}`. Requests round-robin; a failing one is skipped for a while. |
+| `servers` | — | Named Ollama servers, `{amd: http://10.0.3.206:11434, nvidia: http://10.0.3.177:11434}`. Pick one in the web UI top bar or with `--server`. |
+| `server` | — | The default server; when set it replaces `endpoints`. The web UI choice is saved in `<data>/settings.json`. |
 | `model` | — | A coder model works best, e.g. `qwen2.5-coder:32b`, `qwen3-coder`. |
 | `model_max_context` | `32768` | Upper bound for the dynamically sized context. |
 | `request_timeout` | `600` | Seconds per request. |
