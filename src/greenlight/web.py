@@ -225,6 +225,14 @@ def make_handler(eng: Engine, token: str | None):
                 if "push" in body:
                     v = body["push"]
                     eng.push_override = None if v is None else bool(v)
+                if "server" in body:
+                    v = body["server"]
+                    if v is not None and not isinstance(v, str):
+                        raise ApiError(400, "server must be a string or null")
+                    try:
+                        eng.set_server(v)
+                    except ValueError as e:
+                        raise ApiError(400, str(e)) from e
                 if "model" in body:
                     v = body["model"]
                     if v is not None and not isinstance(v, str):

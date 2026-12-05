@@ -131,6 +131,23 @@ function modelPicker(s) {
   return sel;
 }
 
+// The named Ollama server (e.g. AMD / NVIDIA) the next runs use; only shown when configured.
+function serverPicker(s) {
+  if (!s.servers || !s.servers.length) return null;
+  return h("div", { class: "seg servers", title: "AI server for the next runs" + (s.server_source === "ui" ? ` (config: ${s.server_default || "endpoints"})` : "") },
+    s.servers.map((sv) => h("button", {
+      class: sv.name === s.server ? "on" : "",
+      title: sv.ollama ? `${sv.url} — Ollama ${sv.ollama}` : `${sv.url}: ${sv.error || "unreachable"}`,
+      onclick: () => {
+        if (sv.name === s.server) return;
+        act(async () => {
+          await api("/api/settings", { method: "POST", body: { server: sv.name } });
+          state.models = [];                      // the model list belongs to the server
+        }, `server: ${sv.name}`);
+      },
+    }, h("span", { class: `dot ${sv.ollama ? "ok" : "bad"}` }), sv.name)));
+}
+
 function topbar() {
   const s = state.status;
   const eps = s.endpoints.map((e) => h("span", {
@@ -146,7 +163,7 @@ function topbar() {
     h("button", { class: s.polling ? "" : "on", onclick: () => act(() => api("/api/settings", { method: "POST", body: { polling: false } })) }, "Paused"));
   return h("header", { class: "top" },
     h("div", { class: "brand" }, h("img", { src: "/favicon.svg", alt: "" }), "greenlight", h("small", {}, `v${s.version}`)),
-    modelPicker(s), ...eps,
+    serverPicker(s), modelPicker(s), ...(s.servers && s.servers.length ? [] : eps),
     h("span", { class: "spacer" }),
     s.polling ? h("span", { class: "muted", title: s.last_poll ? `last scan ${ago(s.last_poll)}` : "" },
       `next scan ${until(s.next_poll)}`) : null,
@@ -206,7 +223,7 @@ function runsPanel() {
   },
   h("td", {}, chip(r.status), r.position ? h("span", { class: "muted" }, ` #${r.position}`) : null),
   h("td", {}, h("div", {}, `${r.repo}#${r.number}`), h("div", { class: "muted" }, r.title)),
-  h("td", { class: "muted" }, r.trigger, r.push ? " · push" : "", r.model ? h("div", { class: "mono" }, r.model) : null),
+  h("td", { class: "muted" }, r.trigger, r.push ? " · push" : "", r.model ? h("div", { class: "mono" }, r.model + (r.server ? ` @ ${r.server}` : "")) : null),
   h("td", {}, r.issues ? `${r.fixed} fixed / ${r.issues} issues` : ""),
   h("td", { class: "muted", title: new Date(r.created * 1000).toLocaleString() }, ago(r.created), r.seconds ? ` · ${r.seconds}s` : "")));
   return h("section", { class: "card" },

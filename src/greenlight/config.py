@@ -8,6 +8,10 @@ No file at all is fine when the environment says enough (handy for containers):
 
   OLLAMA_HOST                 one or more LLM endpoints, comma separated; ending in /v1
                               = an OpenAI-compatible gateway such as LiteLLM
+  OLLAMA_SERVERS              named Ollama servers to choose from in the web UI / --server,
+                              amd=http://10.0.3.206:11434,nvidia=http://10.0.3.177:11434
+  OLLAMA_SERVER               which of them to use by default (GREENLIGHT_OLLAMA_SERVER[S]
+                              win over these two)
   GREENLIGHT_MODEL            model name
   GREENLIGHT_BACKEND          ollama | vllm | llamacpp | openai
   GREENLIGHT_PUSH             true / false
@@ -26,6 +30,8 @@ import os
 from pathlib import Path
 
 import yaml
+
+from . import servers as _servers
 
 SEARCH = (
     Path("config.yaml"),
@@ -97,6 +103,19 @@ def apply_env(cfg: dict, env) -> dict:
             hosts = [h.rstrip("/")[:-3] for h in hosts]
             oc["backend"] = "openai"
         oc["endpoints"] = [{"host": h, "name": f"env{i}"} for i, h in enumerate(hosts)]
+    for var in ("OLLAMA_SERVERS", "GREENLIGHT_OLLAMA_SERVERS"):
+        if env.get(var):
+            oc["servers"] = env[var]
+    for var in ("OLLAMA_SERVER", "GREENLIGHT_OLLAMA_SERVER"):
+        if env.get(var):
+            oc["server"] = env[var].strip()
+    oc["servers"] = _servers.parse_servers(oc.get("servers"))
+    oc["server"] = str(oc.get("server") or "").strip()
+    if oc["server"] and oc["server"] not in oc["servers"]:
+        oc["server_error"] = f"unknown Ollama server '{oc['server']}'"
+        oc["server"] = ""
+    if oc["server"]:
+        oc["endpoints"] = [{"host": oc["servers"][oc["server"]], "name": oc["server"]}]
     if env.get("GREENLIGHT_MODEL"):
         oc["model"] = env["GREENLIGHT_MODEL"]
     if env.get("GREENLIGHT_BACKEND"):
