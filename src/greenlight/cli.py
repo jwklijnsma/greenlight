@@ -43,6 +43,8 @@ def main(argv=None) -> int:
     ap.add_argument("--config", help="config file (default: $GREENLIGHT_CONFIG, ./config.yaml, "
                                      "~/.config/greenlight/config.yaml, /etc/greenlight/config.yaml)")
     ap.add_argument("--data", help="data dir for runs and state (default ~/.cache/greenlight)")
+    ap.add_argument("--server", metavar="NAME",
+                    help="named Ollama server from ollama.servers / OLLAMA_SERVERS, e.g. amd or nvidia")
     ap.add_argument("--push", action="store_true", default=None, help="commit and push verified fixes")
     ap.add_argument("--no-push", dest="push", action="store_false", help="only comment the diff")
     ap.add_argument("--no-comment", action="store_true", help="don't post/update the PR comment")
@@ -82,6 +84,16 @@ def main(argv=None) -> int:
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    oc = cfg["ollama"]
+    if oc.get("server_error"):
+        logger.warning("%s; using ollama.endpoints", oc.pop("server_error"))
+    if args.server:
+        if args.server not in oc.get("servers", {}):
+            print(f"error: unknown Ollama server '{args.server}' (known: "
+                  f"{', '.join(sorted(oc.get('servers', {}))) or 'none configured'})", file=sys.stderr)
+            return 2
+        oc["server"] = args.server
+        oc["endpoints"] = [{"host": oc["servers"][args.server], "name": args.server}]
 
     if args.cmd == "doctor":
         return doctor(args, cfg)

@@ -116,6 +116,8 @@ jobs:
       - name: Smoke test - web UI
         run: |
           set -euo pipefail
+          # self-hosted runner: a container from an earlier run may still be there
+          docker rm -f greenlight >/dev/null 2>&1 || true
           docker run -d --name greenlight -p 127.0.0.1:8767:8767 \
             --health-interval=2s --health-start-period=2s \
             -e GREENLIGHT_WEB_TOKEN=ci-token -e OLLAMA_HOST=http://127.0.0.1:9 greenlight:test
@@ -136,7 +138,9 @@ jobs:
 
       - name: Container logs
         if: always()
-        run: docker logs greenlight 2>&1 || true
+        run: |
+          docker logs greenlight 2>&1 || true
+          docker rm -f greenlight >/dev/null 2>&1 || true
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request' && !inputs.dry_run
