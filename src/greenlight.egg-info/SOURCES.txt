@@ -11,6 +11,7 @@ src/greenlight/forge.py
 src/greenlight/llm.py
 src/greenlight/ollama_client.py
 src/greenlight/pr_fixer.py
+src/greenlight/servers.py
 src/greenlight/service.py
 src/greenlight/static_analysis.py
 src/greenlight/verifier.py
@@ -29,5 +30,6 @@ tests/test_circuit_breaker.py
 tests/test_config.py
 tests/test_greenlight.py
 tests/test_openai_backend.py
+tests/test_servers.py
 tests/test_vllm_backend.py
 tests/test_web.py
