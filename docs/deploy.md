@@ -35,7 +35,7 @@ Logs: `journalctl --user -u greenlight -f`.
 !!! note "Ollama on the same host"
     The container reaches it at `host.containers.internal`; Ollama must listen on more than
     127.0.0.1: `systemctl edit ollama` → `Environment=OLLAMA_HOST=0.0.0.0`. Ollama on other
-    machines (your V620 / RTX boxes): set `OLLAMA_HOST=http://10.0.3.206:11434,http://10.0.3.177:11434`
+    machines (your V620 / RTX boxes): set `OLLAMA_HOST=http://192.168.1.206:11434,http://192.168.1.177:11434`
     in the env file.
 
 ## systemd service (no container)

@@ -9,7 +9,7 @@ No file at all is fine when the environment says enough (handy for containers):
   OLLAMA_HOST                 one or more LLM endpoints, comma separated; ending in /v1
                               = an OpenAI-compatible gateway such as LiteLLM
   OLLAMA_SERVERS              named Ollama servers to choose from in the web UI / --server,
-                              amd=http://10.0.3.206:11434,nvidia=http://10.0.3.177:11434
+                              amd=http://192.168.1.206:11434,nvidia=http://192.168.1.177:11434
   OLLAMA_SERVER               which of them to use by default (GREENLIGHT_OLLAMA_SERVER[S]
                               win over these two)
   GREENLIGHT_MODEL            model name

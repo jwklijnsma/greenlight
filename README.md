@@ -23,7 +23,7 @@ flowchart LR
 
 ```bash
 pip install "greenlight[lint] @ git+https://github.com/jwklijnsma/greenlight"
-export OLLAMA_HOST=http://10.0.3.206:11434 GREENLIGHT_MODEL=qwen2.5-coder:32b
+export OLLAMA_HOST=http://192.168.1.206:11434 GREENLIGHT_MODEL=qwen2.5-coder:32b
 export GREENLIGHT_GITHUB_REPOS=owner/name GITHUB_TOKEN=github_pat_…
 greenlight doctor          # checks LLM endpoints, model and repos
 greenlight serve           # web UI on http://localhost:8767/?token=…

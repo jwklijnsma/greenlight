@@ -4,7 +4,7 @@ from greenlight.config import apply_env, greenlight_settings, load_config
 
 def test_env_only_config_is_enough():
     cfg = apply_env({}, {
-        "OLLAMA_HOST": "10.0.3.206:11434, http://10.0.3.177:11434",
+        "OLLAMA_HOST": "192.168.1.206:11434, http://192.168.1.177:11434",
         "GREENLIGHT_MODEL": "qwen3-coder",
         "GREENLIGHT_PUSH": "true",
         "GREENLIGHT_TRIGGER_LABEL": "",
@@ -13,7 +13,7 @@ def test_env_only_config_is_enough():
         "GREENLIGHT_GITLAB_PROJECTS": "g/p",
     })
     assert [e["host"] for e in cfg["ollama"]["endpoints"]] == [
-        "http://10.0.3.206:11434", "http://10.0.3.177:11434"]
+        "http://192.168.1.206:11434", "http://192.168.1.177:11434"]
     assert cfg["ollama"]["model"] == "qwen3-coder"
     s = greenlight_settings(cfg)
     assert s["push"] is True and s["trigger_label"] == ""

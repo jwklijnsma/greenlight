@@ -15,8 +15,8 @@
     ```bash
     podman run -d --name greenlight -p 127.0.0.1:8767:8767 \
       -e GREENLIGHT_WEB_TOKEN="$(openssl rand -hex 24)" \
-      -e GITHUB_TOKEN=github_pat_… -e GREENLIGHT_GITHUB_REPOS=jwklijnsma/fixplan \
-      -e OLLAMA_HOST=http://10.0.3.206:11434 \
+      -e GITHUB_TOKEN=github_pat_… -e GREENLIGHT_GITHUB_REPOS=example-org/api \
+      -e OLLAMA_HOST=http://192.168.1.206:11434 \
       -v greenlight-data:/home/greenlight/.cache/greenlight ghcr.io/jwklijnsma/greenlight
     podman logs greenlight     # prints the ?token= link
     ```
@@ -30,9 +30,9 @@ Either a config file — copy [`config.example.yaml`](https://github.com/jwklijn
 to `~/.config/greenlight/config.yaml` — or environment variables:
 
 ```bash
-export OLLAMA_HOST=http://10.0.3.206:11434,http://10.0.3.177:11434
+export OLLAMA_HOST=http://192.168.1.206:11434,http://192.168.1.177:11434
 export GREENLIGHT_MODEL=qwen2.5-coder:32b
-export GREENLIGHT_GITHUB_REPOS=jwklijnsma/fixplan,jwklijnsma/helmreview
+export GREENLIGHT_GITHUB_REPOS=example-org/api,example-org/web
 export GITHUB_TOKEN=github_pat_…          # scopes: see Tokens and permissions
 ```
 
