@@ -9,6 +9,7 @@ src/greenlight/code_reviewer.py
 src/greenlight/config.py
 src/greenlight/forge.py
 src/greenlight/llm.py
+src/greenlight/oidc.py
 src/greenlight/ollama_client.py
 src/greenlight/pr_fixer.py
 src/greenlight/servers.py
@@ -29,6 +30,7 @@ src/greenlight/static/index.html
 tests/test_circuit_breaker.py
 tests/test_config.py
 tests/test_greenlight.py
+tests/test_oidc.py
 tests/test_openai_backend.py
 tests/test_servers.py
 tests/test_vllm_backend.py
