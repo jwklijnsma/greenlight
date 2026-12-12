@@ -24,8 +24,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import requests
+
 from . import __version__
 from .forge import scrub
+from .oidc import OIDC, OIDCError
 from .service import Engine
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -57,7 +60,7 @@ def _is_loopback(host: str) -> bool:
         return host == "localhost"
 
 
-def make_handler(eng: Engine, token: str | None):
+def make_handler(eng: Engine, token: str | None, oidc: OIDC | None = None):
     def check(candidate: str | None) -> bool:
         if token is None:
             return True
@@ -104,6 +107,44 @@ def make_handler(eng: Engine, token: str | None):
         def _cookie(self, tok: str) -> str:
             return f"{COOKIE}={tok}; Path=/; HttpOnly; SameSite=Strict"
 
+        # -- single sign-on (optional OIDC, see oidc.py) ------------------------
+        def _sid(self) -> str | None:
+            if oidc is None:
+                return None
+            jar = cookies.SimpleCookie()
+            try:
+                jar.load(self.headers.get("Cookie", ""))
+            except cookies.CookieError:
+                return None
+            return jar[oidc.cookie].value if oidc.cookie in jar else None
+
+        def _signed_in(self) -> bool:
+            if oidc is not None and oidc.user(self._sid()):
+                return True
+            if oidc is not None and token is None:
+                return False        # SSO only: no token to fall back on
+            return check(self._token())
+
+        def _auth_route(self, path: str, qs: dict):
+            if oidc is None:
+                raise ApiError(404, "single sign-on is not configured")
+            try:
+                if path == "/auth/login":
+                    nxt = (qs.get("next") or ["/"])[0]
+                    return self._send(302, b"", "text/plain", {"Location": oidc.login_url(nxt)})
+                if path == "/auth/callback":
+                    sid, nxt = oidc.callback({k: v[0] for k, v in qs.items()})
+                    return self._send(302, b"", "text/plain",
+                                      {"Location": nxt, "Set-Cookie": oidc.cookie_header(sid)})
+                where = oidc.logout(self._sid())
+                return self._send(302, b"", "text/plain",
+                                  {"Location": where, "Set-Cookie": oidc.cookie_header("", 0)})
+            except OIDCError as exc:
+                return self._send(403, f"login failed: {exc}\n".encode(), "text/plain; charset=utf-8")
+            except (requests.RequestException, ValueError, KeyError):   # provider down or garbage
+                return self._send(502, b"login failed: the identity provider did not answer\n",
+                                  "text/plain; charset=utf-8")
+
         def _body(self) -> dict:
             if "application/json" not in self.headers.get("Content-Type", ""):
                 raise ApiError(415, "send JSON")
@@ -138,6 +179,8 @@ def make_handler(eng: Engine, token: str | None):
             url = urlparse(self.path)
             path, qs = url.path, parse_qs(url.query)
             try:
+                if method == "GET" and path in ("/auth/login", "/auth/callback", "/auth/logout"):
+                    return self._auth_route(path, qs)
                 if method == "GET" and path in STATIC_FILES:
                     return self._static(path, qs)
                 if path == "/healthz":
@@ -149,7 +192,7 @@ def make_handler(eng: Engine, token: str | None):
                     raise ApiError(403, f"missing {CSRF_HEADER} header")
                 if path == "/api/login" and method == "POST":
                     return self._login()
-                if not check(self._token()):
+                if not self._signed_in():
                     raise ApiError(401, "access token required")
                 return self._api(method, path, qs)
             except ApiError as exc:
@@ -162,6 +205,9 @@ def make_handler(eng: Engine, token: str | None):
         def _static(self, path: str, qs: dict):
             name, ctype = STATIC_FILES[path]
             tok = (qs.get("token") or [None])[0]
+            if (path in ("/", "/index.html") and oidc is not None and not tok
+                    and "local" not in qs and not self._signed_in()):
+                return self._send(302, b"", "text/plain", {"Location": "/auth/login"})
             if path in ("/", "/index.html") and tok:
                 if not check(tok):
                     raise ApiError(401, "wrong access token")
@@ -281,13 +327,20 @@ def serve(eng: Engine, bind: str = "127.0.0.1", port: int = 8767, token: str = "
             print(f"error: the access token is still the example value '{tok}'; set your own "
                   "(openssl rand -hex 24).")
             return 2
+    try:
+        oidc = OIDC.from_env("GREENLIGHT", "greenlight_session")
+    except (OIDCError, OSError) as exc:
+        print(f"error: single sign-on: {exc}")
+        return 2
     eng.start()
-    httpd = ThreadingHTTPServer((bind, port), make_handler(eng, tok))
+    httpd = ThreadingHTTPServer((bind, port), make_handler(eng, tok, oidc))
     httpd.daemon_threads = True
     host = "localhost" if _is_loopback(bind) or bind in ("0.0.0.0", "::") else bind
     url = f"http://{host}:{httpd.server_address[1]}/"
     print(f"greenlight {__version__} web UI (model {eng.cfg['ollama']['model']}, push={eng.push}, "
           f"polling={'on' if eng.polling else 'paused'})")
+    if oidc:
+        print(f"  single sign-on: {oidc.issuer} (login at {oidc.public_url}/auth/login)")
     if not eng.forges:
         print("  note: no forge with a token -- set greenlight.forges and GITHUB_TOKEN/GITLAB_TOKEN")
     if tok and not (token or os.environ.get("GREENLIGHT_WEB_TOKEN")):

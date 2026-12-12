@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: greenlight
-Version: 0.1.1
+Version: 0.1.2
 Summary: Turn red pull requests green with your own LLM: fixes failing CI, review comments and lint on GitHub PRs and GitLab MRs, every fix verified
 Author: Jan Wiebe Klijnsma
 License-Expression: MIT
