@@ -1,3 +1,3 @@
 """greenlight: turn red pull requests green with your own LLM."""
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
