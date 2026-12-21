@@ -195,3 +195,71 @@ def test_model_picker(server):
         _, st, _ = call(base, "/api/settings", "POST", {"model": None})
         assert st["model"] == "m" and st["model_source"] == "config"
         assert not (eng.data_dir / "settings.json").exists()
+
+
+# ---------- token IP allowlist and token login off with SSO ----------
+class _SsoStub:
+    """Just enough of the OIDC client for the handler: nobody is signed in through it."""
+    cookie = "sso_session"
+    issuer = "https://sso.example.test/"
+
+    def user(self, sid):
+        return None
+
+    def session(self, sid):
+        return None
+
+
+def _get(base, path, headers=None):
+    req = urllib.request.Request(base + path, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.read(), dict(r.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), dict(e.headers)
+
+
+def test_token_ip_allowlist(server, monkeypatch):
+    base = server[0]
+    monkeypatch.delenv("GREENLIGHT_API_ALLOWED_IPS", raising=False)
+    assert call(base, "/api/session")[0] == 200  # off by default
+    monkeypatch.setenv("GREENLIGHT_API_ALLOWED_IPS", "203.0.113.0/24")  # the test client is 127.0.0.1
+    assert call(base, "/api/session")[0] == 401
+    monkeypatch.setenv("GREENLIGHT_API_ALLOWED_IPS", "10.0.0.0/8, 127.0.0.1")
+    assert call(base, "/api/session")[0] == 200
+    monkeypatch.setenv("GREENLIGHT_API_ALLOWED_IPS", "not-an-ip")  # only bad entries: nobody
+    assert call(base, "/api/session")[0] == 401
+    monkeypatch.setenv("GREENLIGHT_API_ALLOWED_IPS", "203.0.113.0/24")
+    code, _, headers = call(base, "/api/login", "POST", {"token": TOKEN}, token=None)
+    assert code == 403 and "Set-Cookie" not in headers
+
+
+def test_token_allowlist_proxy_header(server, monkeypatch):
+    base = server[0]
+    monkeypatch.setenv("GREENLIGHT_API_ALLOWED_IPS", "198.51.100.7")
+    monkeypatch.setenv("GREENLIGHT_TRUST_PROXY", "1")
+
+    def get(xff):
+        return _get(base, "/api/session", {"Authorization": f"Bearer {TOKEN}", "X-Forwarded-For": xff})[0]
+    assert get("1.2.3.4, 198.51.100.7") == 200  # last entry = added by the proxy
+    assert get("198.51.100.7, 1.2.3.4") == 401  # forged first entry
+    monkeypatch.delenv("GREENLIGHT_TRUST_PROXY")
+    assert get("1.2.3.4, 198.51.100.7") == 401  # header ignored without the option
+
+
+def test_web_token_login_is_off_with_sso(server):
+    _, eng, _, _ = server
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(eng, TOKEN, _SsoStub()))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    try:
+        assert json.loads(_get(base, "/api/login-info")[1]) == {"sso": True, "sso_url": "/auth/login"}
+        code, _, headers = call(base, "/api/login", "POST", {"token": TOKEN}, token=None)
+        assert code == 403 and "Set-Cookie" not in headers
+        assert _get(base, f"/?token={TOKEN}")[0] == 403
+        # a cookie from before is not accepted any more, the Bearer header for scripts is
+        assert call(base, "/api/session", token=TOKEN)[0] == 401
+        assert _get(base, "/api/session", {"Authorization": f"Bearer {TOKEN}"})[0] == 200
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

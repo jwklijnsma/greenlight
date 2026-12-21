@@ -99,18 +99,24 @@ function select(id) {
 }
 
 // ---------------------------------------------------------------- views
-function renderLogin(msg) {
+async function renderLogin(msg) {
   clearTimeout(timer);
+  // With single sign-on on, the token form is not shown: only the way in through the provider.
+  let info = {};
+  try { info = await (await fetch("/api/login-info", { credentials: "same-origin" })).json(); } catch (e) { info = {}; }
   const input = h("input", { type: "password", placeholder: "access token", autocomplete: "current-password" });
-  $root.replaceChildren(h("div", { class: "card login" },
-    h("h1", {}, h("img", { src: "/favicon.svg", width: 22, height: 22, alt: "" }), "greenlight"),
-    h("div", { class: "muted" }, "Paste the access token from the server log (the ?token= link)."),
-    msg ? h("div", { class: "err" }, msg) : null,
-    h("form", { onsubmit: async (ev) => {
+  const form = info.sso
+    ? h("a", { class: "primary btn", href: info.sso_url || "/auth/login" }, "Sign in with single sign-on")
+    : h("form", { onsubmit: async (ev) => {
       ev.preventDefault();
       try { await api("/api/login", { method: "POST", body: { token: input.value } }); boot(); }
       catch (e) { renderLogin(e.message === "login" ? "wrong access token" : e.message); }
-    } }, input, h("button", { class: "primary", type: "submit" }, "Sign in"))));
+    } }, input, h("button", { class: "primary", type: "submit" }, "Sign in"));
+  $root.replaceChildren(h("div", { class: "card login" },
+    h("h1", {}, h("img", { src: "/favicon.svg", width: 22, height: 22, alt: "" }), "greenlight"),
+    info.sso ? null : h("div", { class: "muted" }, "Paste the access token from the server log (the ?token= link)."),
+    msg ? h("div", { class: "err" }, msg) : null,
+    form));
   input.focus();
 }
 
